@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Arcade
+Comment=Arcade TV launcher
+Exec=/usr/local/bin/arcade-session
+Type=Application
+DesktopNames=Arcade

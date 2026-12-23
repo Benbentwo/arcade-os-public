@@ -1,0 +1,14 @@
+[Unit]
+Description=Arcade OS update (%i)
+After=network.target local-fs.target
+RequiresMountsFor=/var/lib/arcade
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/arcade-update %i
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes

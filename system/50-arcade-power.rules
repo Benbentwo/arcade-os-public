@@ -1,0 +1,6 @@
+polkit.addRule(function(action, subject) {
+  const allowed = ["org.freedesktop.login1.power-off", "org.freedesktop.login1.reboot"];
+  if (subject.user === "arcade" && subject.local && subject.active && allowed.indexOf(action.id) !== -1) {
+    return polkit.Result.YES;
+  }
+});

@@ -1,0 +1,32 @@
+name: Validate Arcade OS changes
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test runtime and input
+        run: |
+          set -euo pipefail
+          python3 tests/smoke.py
+          python3 tests/check-distribution.py
+          node tests/input.test.cjs
+          bash tests/image-stage.sh
+          python3 tests/import.test.py
+          python3 tests/settings_test.py
+          node tests/settings_test.js
+          node --check launcher/settings.js
+      - name: Test update, boot logic and signing with disposable keys
+        run: |
+          set -euo pipefail
+          python3 tests/test_arcade_update.py
+          python3 tests/test_ab_boot.py
+          python3 tests/ota_release_test.py
+          for script in image-builder/{build,pack-ab,verify-image}.sh image-builder/stage/01-run.sh; do bash -n "$script"; done

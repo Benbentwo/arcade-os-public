@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Arcade OS
+Description=Arcade boot screen
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/arcade
+ScriptFile=/usr/share/plymouth/themes/arcade/arcade.script

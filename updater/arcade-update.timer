@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for and stage Arcade OS updates
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=12h
+RandomizedDelaySec=10min
+Unit=arcade-update@stage.service
+
+[Install]
+WantedBy=timers.target

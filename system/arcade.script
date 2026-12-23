@@ -1,0 +1,25 @@
+Window.SetBackgroundTopColor(0.035, 0.055, 0.10);
+Window.SetBackgroundBottomColor(0.035, 0.055, 0.10);
+logo_image = Image.Text("ARCADE OS", 0.40, 0.91, 0.84, 1, "Sans Bold 44");
+logo = Sprite(logo_image);
+logo.SetX(Window.GetWidth()/2 - logo_image.GetWidth()/2);
+logo.SetY(Window.GetHeight()/2 - logo_image.GetHeight()/2 - 35);
+message_image = Image.Text("Starting your arcade...", 0.85, 0.90, 0.95, 1, "Sans 18");
+message = Sprite(message_image);
+message.SetX(Window.GetWidth()/2 - message_image.GetWidth()/2);
+message.SetY(Window.GetHeight()/2 + 24);
+dots = Sprite();
+count = 0;
+fun refresh () {
+  count++;
+  phase = Math.Int(count / 15) % 4;
+  if (phase == 0) text = "•";
+  else if (phase == 1) text = "•  •";
+  else if (phase == 2) text = "•  •  •";
+  else text = "•  •  •  •";
+  image = Image.Text(text, 0.40, 0.91, 0.84, 1, "Sans Bold 16");
+  dots.SetImage(image);
+  dots.SetX(Window.GetWidth()/2 - image.GetWidth()/2);
+  dots.SetY(Window.GetHeight()/2 + 62);
+}
+Plymouth.SetRefreshFunction(refresh);

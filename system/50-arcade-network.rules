@@ -1,0 +1,9 @@
+// Only the active physical kiosk session may add and activate Wi-Fi profiles.
+polkit.addRule(function(action, subject) {
+    if (subject.user === "arcade" && subject.active && subject.local &&
+        ["org.freedesktop.NetworkManager.network-control",
+         "org.freedesktop.NetworkManager.settings.modify.system",
+         "org.freedesktop.NetworkManager.wifi.scan"].indexOf(action.id) !== -1) {
+        return polkit.Result.YES;
+    }
+});

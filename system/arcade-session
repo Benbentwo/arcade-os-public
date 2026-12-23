@@ -1,0 +1,22 @@
+#!/bin/bash
+set -eu
+export XDG_CURRENT_DESKTOP=Arcade
+# LightDM supplies an active logind session and X display. No root Chromium.
+xset -dpms || true
+xset s off || true
+/usr/bin/python3 /opt/arcade/system/display.py || true
+systemctl --user start pipewire.service pipewire-pulse.service wireplumber.service || true
+openbox --sm-disable &
+wm=$!
+/usr/bin/python3 /opt/arcade/system/serve.py &
+server=$!
+trap 'kill "$server" "$wm" 2>/dev/null || true' EXIT
+for _ in $(seq 1 40); do
+  if curl --silent --fail http://127.0.0.1:8080/ >/dev/null; then break; fi
+  sleep .25
+done
+mkdir -p "$HOME/.local/share/arcade/chromium"
+while kill -0 "$server" 2>/dev/null; do
+  chromium --kiosk --ozone-platform=x11 --enable-gpu-rasterization --enable-zero-copy --no-first-run --no-default-browser-check --disable-session-crashed-bubble --disable-features=TranslateUI --user-data-dir="$HOME/.local/share/arcade/chromium" http://127.0.0.1:8080/ || true
+  sleep 2
+done

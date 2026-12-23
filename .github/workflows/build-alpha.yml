@@ -1,0 +1,86 @@
+name: Build Pi 4B candidate
+on:
+  push:
+    branches: [main]
+    paths: [image-builder/ota-public.pem]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: SemVer without a leading v
+        type: string
+        required: true
+      channel:
+        description: Channel for newly flashed consoles
+        type: choice
+        options: [beta, stable]
+        required: true
+      reviewed_commit:
+        description: Full reviewed main SHA
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: arcade-os-alpha
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Benbentwo/arcade-os-public' && (inputs.reviewed_commit == github.sha || (github.event_name == 'push' && github.event.before == '8947215dadb8a929bd8f90b63a213aae58b690eb'))
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      ARCADE_VERSION: ${{ inputs.version || '0.1.3-alpha' }}
+      ARCADE_OTA_CHANNEL: ${{ inputs.channel || 'beta' }}
+      ARCADE_OTA_URL: ${{ vars.ARCADE_OTA_URL || 'https://github.com/Benbentwo/arcade-os-public/releases/download' }}
+      ARCADE_OTA_PUBLIC_KEY: /tmp/ota-public.pem
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check public provisioning and version
+        run: |
+          test -n "$ARCADE_OTA_URL"
+          openssl pkey -in image-builder/ota-public.pem -pubin -pubout -out "$ARCADE_OTA_PUBLIC_KEY"
+          PYTHONPATH=image-builder python3 - <<'PY'
+          import os
+          from ota_release import public_id, semver
+          print(public_id(os.environ["ARCADE_OTA_PUBLIC_KEY"]))
+          version = os.environ["ARCADE_VERSION"]
+          semver(version)
+          if os.environ["ARCADE_OTA_CHANNEL"] == "stable" and "-" in version:
+              raise SystemExit("stable requires a final version")
+          PY
+      - name: Smoke-test bundled runtime and signing with disposable keys
+        run: |
+          python3 tests/smoke.py
+          python3 tests/check-distribution.py
+          node tests/input.test.cjs
+          bash tests/image-stage.sh
+          python3 tests/import.test.py
+          node --check launcher/settings.js
+          node tests/settings_test.js
+          python3 tests/settings_test.py
+          python3 tests/test_ab_boot.py
+          python3 tests/test_arcade_update.py
+          python3 tests/ota_release_test.py
+          for script in image-builder/{build,pack-ab,verify-image}.sh; do bash -n "$script"; done
+      - name: Build and inspect USB image and unsigned OTA slots
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdisk dosfstools rsync e2fsprogs util-linux
+          df -h . /tmp /var/lib/docker
+          bash image-builder/build.sh
+          python3 image-builder/ota_release.py package --source out --output candidate \
+            --version "$ARCADE_VERSION" --commit "$GITHUB_SHA" --public "$ARCADE_OTA_PUBLIC_KEY"
+          (cd out && sha256sum -c *.sha256 && cat *.sha256)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pi4-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            candidate/
+            out/arcade-os-*.img.xz
+            out/arcade-os-*.sha256
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error

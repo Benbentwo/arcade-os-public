@@ -1,0 +1,13 @@
+[Unit]
+Description=Confirm a one-shot Arcade OS boot after sustained launcher readiness
+After=local-fs.target
+RequiresMountsFor=/var/lib/arcade /boot/selector /boot/firmware
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/arcade-ota/ab_boot.py
+ExecStartPost=-/usr/local/sbin/arcade-update status
+TimeoutStartSec=200
+
+[Install]
+WantedBy=graphical.target
