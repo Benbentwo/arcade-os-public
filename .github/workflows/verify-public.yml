@@ -1,0 +1,65 @@
+name: Verify public OTA 0.1.3-alpha
+on:
+  push:
+    branches: [verify/ota-013-public]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 07a06e6e59bffc993ebe558175425dde8565a5d1
+          persist-credentials: false
+      - name: Verify anonymous downloads with shipped updater
+        run: |
+          PYTHONPATH=updater:image-builder python3 -u - <<'PY'
+          import arcade_update as a, ota_release as r, json, tempfile, shutil, hashlib, urllib.request
+          from pathlib import Path
+          from concurrent.futures import ThreadPoolExecutor
+          key=Path("image-builder/ota-public.pem")
+          assert r.public_id(key)=="b6db78c9312a432f6bdf62c4d8862250ae643de7da618e17ed5ba1bae09aec86"
+          s=a.Source(a.GITHUB_RELEASES,"beta")
+          data=s.get("manifest.json",65536)
+          a.verify(data,s.get("manifest.json.sig",64),key)
+          m=json.loads(data)
+          a.validate(m,"beta")
+          assert m["version"]=="0.1.3-alpha"
+          receipt=dict(version=m["version"],commit="07a06e6e59bffc993ebe558175425dde8565a5d1",payloads=m["payloads"],public_id=r.public_id(key))
+          assert hashlib.sha256(r.encode(receipt)).hexdigest()=="6c860d30e37653ac3ffc63691a0b62d84e414e7be51ee948605beaef0a8e26ce"
+          print("Signature, beta, expiry and build receipt verified",m["expires"])
+          with tempfile.TemporaryDirectory() as tmp:
+              p=Path(tmp)
+              a.STATE=p
+              a.STATUS=p/"status"
+              a.VERSION=p/"version"
+              shutil.copy(key,p/"public.pem")
+              a.atomic(p/"config.json",dict(base_url=a.GITHUB_RELEASES,channel="beta",target="pi4"))
+              for version,state in [("0.1.2","available"),("0.1.3-alpha","current")]:
+                  a.VERSION.write_text(version)
+                  a.Update().perform("check",None)
+                  print(version,a.STATUS.read_text())
+                  assert json.loads(a.STATUS.read_text())["state"]==state
+              def check(slot):
+                  spec=m["payloads"][slot]
+                  f=p/spec["file"]
+                  assert s.get(m["version"]+"/"+f.name,spec["size"],f,lambda n:None)==spec["sha256"]
+                  print(slot,"compressed verified")
+                  with f.open("rb") as src, open("/dev/null","wb") as dst:
+                      a.expand(src,dst,spec,lambda n:None)
+                  print(slot,"expanded verified")
+              def factory():
+                  name="arcade-os-v0.1.3-alpha-pi4b-arm64.img.xz"
+                  url=a.GITHUB_RELEASES+"/v0.1.3-alpha/"+name
+                  expected="db1d255d115c178f46723620d8f8becdaf0d8ed764cf17cad9b28c46bdaa5ab2"
+                  with s.opener.open(url+".sha256",timeout=30) as f:
+                      assert f.read(512).decode().split()==[expected,name]
+                  with s.opener.open(url,timeout=60) as f:
+                      assert hashlib.file_digest(f,"sha256").hexdigest()==expected
+                  print("Factory and checksum verified")
+              with ThreadPoolExecutor(3) as pool:
+                  tasks=[pool.submit(check,k) for k in ("boot","root")]+[pool.submit(factory)]
+                  for t in tasks: t.result()
+          PY
