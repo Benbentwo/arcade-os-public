@@ -1,7 +1,7 @@
 #!/bin/bash -e
 install -d "${ROOTFS_DIR}/opt/arcade/"{launcher,system,games/star-dash}
 cp -a files/launcher/. "${ROOTFS_DIR}/opt/arcade/launcher/"
-install -m 644 files/system/{serve,display,settings_api}.py "${ROOTFS_DIR}/opt/arcade/system/"
+install -m 644 files/system/{serve,display,settings_api,orbital}.py "${ROOTFS_DIR}/opt/arcade/system/"
 install -m 755 files/system/arcade-session "${ROOTFS_DIR}/usr/local/bin/arcade-session"
 install -D -m 644 files/system/arcade.desktop "${ROOTFS_DIR}/usr/share/xsessions/arcade.desktop"
 install -D -m 644 files/system/50-arcade.conf "${ROOTFS_DIR}/etc/lightdm/lightdm.conf.d/50-arcade.conf"

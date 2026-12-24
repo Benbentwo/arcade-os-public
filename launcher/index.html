@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src http://127.0.0.1:8082; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src http://127.0.0.1:8082 http://127.0.0.1:8083; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Arcade OS</title><link rel="stylesheet" href="style.css"><script src="input.js" defer></script><script src="app.js" defer></script><script src="settings.js" defer></script></head>
 <body><header><h1>Arcade<span> OS</span></h1><span id="controller-status" role="status">Connect a controller or use the keyboard</span></header>
 <nav id="nav"><button data-page="library">My Games</button><button data-page="discover">Discover</button><button data-page="settings">Settings</button></nav>
 <main>
-<section id="library" class="page"><section class="feature"><div class="art" aria-hidden="true"><div class="stars"></div><div class="planet"></div><div class="orbit"></div><div class="ship"></div></div><div class="details"><h2>Star Dash</h2><p>Dodge the meteors and survive as long as you can.</p><button id="play">Play game ▶</button></div></section></section>
-<section id="discover" class="page" hidden><h2>Discover games</h2><p>Browse the curated Arcade Games catalog.</p><button id="refresh">Refresh catalog</button><div id="catalog" role="status">Choose Refresh to load the catalog.</div></section>
+<section id="library" class="page"><section class="feature"><div class="art" aria-hidden="true"><div class="stars"></div><div class="planet"></div><div class="orbit"></div><div class="ship"></div></div><div class="details"><h2>Star Dash</h2><p>Dodge the meteors and survive as long as you can.</p><button id="play">Play game ▶</button> <button id="orbital-play" hidden>Play Orbital Bastion</button></div></section></section>
+<section id="discover" class="page" hidden><h2>Discover games</h2><article><h3>Orbital Bastion</h3><p>Hold the line against alien waves. Move with the D-pad, hold A to fire, tap Menu to pause.</p><button id="orbital-install" disabled>Checking…</button><p id="orbital-status" role="status"></p></article><button id="refresh">Refresh catalog</button><div id="catalog" role="status">Choose Refresh to load the catalog.</div></section>
 <section id="settings" class="page" hidden><h2>Settings</h2><div class="settings-grid">
 <section><h3>System updates</h3>
 <p id="update-version"></p><p id="update-status" role="status">Reading update status…</p>
