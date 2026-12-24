@@ -4,7 +4,7 @@ import base64,json,os,secrets,subprocess,threading,urllib.request,urllib.error
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-import display,settings_api
+import display,settings_api,orbital
 ROOT=Path(os.environ.get('ARCADE_ROOT','/opt/arcade'))
 CONFIG=display.CONFIG
 HOST='127.0.0.1';ORIGIN=f'http://{HOST}:8080';TOKEN=secrets.token_urlsafe(32)
@@ -82,7 +82,7 @@ class LauncherHandler(LocalHandler):
     def do_GET(self):
         if self.path.startswith('/api/'):
             if not self.valid_host():self.send_error(403);return
-            calls={'/api/health':settings_api.health,'/api/update':lambda:settings_api.status(TEST),'/api/session':lambda:{'token':TOKEN},'/api/display':display.state,'/api/diagnostics':diagnostics,'/api/catalog':catalog}
+            calls={'/api/orbital':lambda:{'installed':orbital.archive is not None},'/api/health':settings_api.health,'/api/update':lambda:settings_api.status(TEST),'/api/session':lambda:{'token':TOKEN},'/api/display':display.state,'/api/diagnostics':diagnostics,'/api/catalog':catalog}
             if self.path not in calls:self.send_error(404);return
             self.json(calls[self.path]());return
         super().do_GET()
@@ -93,7 +93,10 @@ class LauncherHandler(LocalHandler):
             if self.headers.get('Content-Type')!='application/json' or not 0<n<=1024:raise ValueError()
             d=json.loads(self.rfile.read(n))
             if not isinstance(d,dict):raise ValueError()
-            if self.path=='/api/heartbeat':
+            if self.path=='/api/orbital':
+                if d:raise ValueError()
+                orbital.install(CONFIG)
+            elif self.path=='/api/heartbeat':
                 if d:raise ValueError()
                 settings_api.heartbeat()
             elif self.path=='/api/update':
@@ -115,6 +118,9 @@ class LauncherHandler(LocalHandler):
         except (OSError,subprocess.SubprocessError):self.send_error(503);return
         self.send_response(204);self.end_headers()
 def main():
+    orbital.restore(CONFIG)
+    game_server=ThreadingHTTPServer((HOST,8083),orbital.Handler)
+    threading.Thread(target=game_server.serve_forever,daemon=True).start()
     benchmark=ThreadingHTTPServer((HOST,8082),partial(LocalHandler,directory=str(ROOT/'games/star-dash')))
     threading.Thread(target=benchmark.serve_forever,daemon=True).start()
     launcher=ThreadingHTTPServer((HOST,8080),partial(LauncherHandler,directory=str(ROOT/'launcher')))

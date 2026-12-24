@@ -14,11 +14,11 @@ async function api(path,data){
 }
 function focusables(){const scope=$('wifi').open?$('wifi'):mapper.open?mapper:dialog.open?dialog:document;return [...scope.querySelectorAll('button:not([disabled])')].filter(b=>b.getClientRects().length&&(!inGame||b.id==='back'||mapper.open||dialog.open));}
 function move(delta,vertical=false){if(vertical&&moveWifiRow(delta))return;const b=focusables(),i=b.indexOf(document.activeElement);if(b.length)b[(i<0?0:(i+delta+b.length)%b.length)].focus();}
-function switchPage(p){page=p;document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!==p);document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===p?'page':'false'));if(p==='settings'){refreshDisplay();refreshUpdate();}if(p==='discover')loadCatalog();}
+function switchPage(p){page=p;document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!==p);document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===p?'page':'false'));if(p==='settings'){refreshDisplay();refreshUpdate();}if(p==='discover'){refreshOrbital();loadCatalog();}}
 function confirm(title,text,action,cancel=()=>{},ms=0){confirmAction=action;confirmCancel=cancel;$('confirm-title').textContent=title;$('confirm-description').textContent=text;dialog.showModal();$('cancel').focus();if(ms)confirmTimeout=setTimeout(()=>closeConfirm(false),ms);}
 function closeConfirm(ok){if(!dialog.open)return;clearTimeout(confirmTimeout);dialog.close();const cb=ok?confirmAction:confirmCancel;confirmAction=confirmCancel=null;Promise.resolve(cb?.()).catch(e=>status(e.message));}
 function gameSettings(){if(inGame)frame.contentWindow?.postMessage({type:'arcade:settings',profile:rawProfile,quality},origin);}
-function play(){if(inGame||installing||$('wifi').open||dialog.open)return;inGame=true;gameStats={};lastBeat=performance.now();game.hidden=false;frame.src=origin+'/?quality='+quality;frame.focus();renderStats();}
+function play(port=8082){if(inGame||installing||$('wifi').open||dialog.open)return;origin="http://127.0.0.1:"+port;inGame=true;gameStats={};lastBeat=performance.now();game.hidden=false;frame.src=origin+'/?quality='+quality;frame.focus();renderStats();}
 function home(msg){if(!inGame)return;inGame=false;frame.src='about:blank';game.hidden=true;switchPage('library');$('play').focus();if(msg)status(msg);}
 function back(){if($('wifi').open)closeWifi();else if(mapper.open)endMap(false);else if(dialog.open)closeConfirm(false);else if(inGame)home();else{switchPage('library');$('play').focus();}}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>switchPage(b.dataset.page));
@@ -35,7 +35,30 @@ $('diag-toggle').onclick=()=>{showDiag=!showDiag;localStorage.setItem('arcade.di
 $('diag-toggle').setAttribute('aria-pressed',String(showDiag));
 async function metrics(){try{deviceStats=await api('diagnostics');renderStats();}catch{}}
 setInterval(metrics,2500);metrics();
-async function loadCatalog(){const c=$('catalog');c.textContent='Loading…';try{const d=await api('catalog');c.textContent=d.message||'';for(const x of d.games||[]){const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=x.title;p.textContent=(x.version||'')+' · '+(x.description||'')+' · Installation pending signed packages';a.append(h,p);c.append(a);}}catch{c.textContent='Catalog unavailable. Installed games still work offline.';}}
+let downloading=false;
+$('orbital-play').onclick=()=>play(8083);
+function showOrbital(installed){
+ const button=$('orbital-install');
+ $('orbital-play').hidden=!installed;
+ button.textContent=installed?'Play Orbital Bastion':'Download · 4.8 MB';
+ button.disabled=false;
+ button.onclick=installed?()=>play(8083):downloadOrbital;
+}
+async function refreshOrbital(){
+ if(downloading)return;
+ try{const d=await api('orbital');if(!downloading)showOrbital(d.installed);}
+ catch{$('orbital-status').textContent='Cannot check game. Reopen Discover.';}
+}
+async function downloadOrbital(){
+ if(downloading)return;
+ const b=$('orbital-install'), msg=$('orbital-status');
+ downloading=true;b.disabled=true;b.textContent='Downloading…';msg.textContent='';
+ try{await api('orbital',{});showOrbital(true);msg.textContent='Installed. Ready to play offline.';}
+ catch{showOrbital(false);msg.textContent='Download unavailable or verification failed. Check Wi-Fi and try again.';}
+ finally{downloading=false;if(page==='discover'&&!inGame)b.focus();}
+}
+refreshOrbital();
+async function loadCatalog(){const c=$('catalog');c.textContent='Loading…';try{const d=await api('catalog');c.textContent=d.games?.length?d.message:'';for(const x of d.games||[]){const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=x.title;p.textContent=(x.version||'')+' · '+(x.description||'')+' · Installation pending signed packages';a.append(h,p);c.append(a);}}catch{c.textContent='Catalog unavailable. Installed games still work offline.';}}
 $('refresh').onclick=loadCatalog;
 let wizard=null,neutral=false;
 const instructions={up:'Move up on your stick or D-pad',down:'Move down',left:'Move left',right:'Move right',confirm:'Press your Choose / Play button',back:'Press your Go Back button',pause:'Press your Menu / Pause button'};
