@@ -16,6 +16,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 tests/smoke.py
+          python3 tests/catalog_test.py
+          node --check launcher/app.js
           python3 tests/check-distribution.py
           node tests/input.test.cjs
           bash tests/image-stage.sh

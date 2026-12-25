@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source_dir=$PWD
-export ARCADE_VERSION=${ARCADE_VERSION:-0.1.3-alpha}
+export ARCADE_VERSION=${ARCADE_VERSION:-0.1.5-alpha}
 [[ $ARCADE_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || exit 2
 [[ $(uname -m) == aarch64 ]] || { echo 'Use a native ARM64 Linux runner.' >&2; exit 1; }
 docker info >/dev/null

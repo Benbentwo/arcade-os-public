@@ -1,8 +1,8 @@
 name: Build Pi 4B candidate
 on:
   push:
-    branches: [feature/orbital-bastion-014]
-    paths: [system/orbital.py]
+    branches: [feature/signed-catalog-015]
+    paths: [system/game_store.py]
   workflow_dispatch:
     inputs:
       version:
@@ -25,12 +25,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   candidate:
-    if: github.repository == 'Benbentwo/arcade-os-public' && ((github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.reviewed_commit == github.sha) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/orbital-bastion-014' && github.event.before == '831dda00b878f7aa5b82806219dc05ebd3b6b472'))
+    if: github.repository == 'Benbentwo/arcade-os-public' && ((github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.reviewed_commit == github.sha) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/signed-catalog-015' && github.event.before == '0ebfd79499a7b81fd91738fd8bbdb554a035685a'))
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      ARCADE_VERSION: ${{ inputs.version || '0.1.4-alpha' }}
+      ARCADE_VERSION: ${{ inputs.version || '0.1.5-alpha' }}
       ARCADE_OTA_CHANNEL: ${{ inputs.channel || 'beta' }}
       ARCADE_OTA_URL: ${{ vars.ARCADE_OTA_URL || 'https://github.com/Benbentwo/arcade-os-public/releases/download' }}
       ARCADE_OTA_PUBLIC_KEY: /tmp/ota-public.pem
@@ -54,6 +54,8 @@ jobs:
       - name: Smoke-test bundled runtime and signing with disposable keys
         run: |
           python3 tests/orbital_test.py
+          python3 tests/catalog_test.py
+          node --check launcher/app.js
           python3 tests/smoke.py
           python3 tests/check-distribution.py
           node tests/input.test.cjs
