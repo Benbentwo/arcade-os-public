@@ -14,7 +14,7 @@ async function api(path,data){
 }
 function focusables(){const scope=$('wifi').open?$('wifi'):mapper.open?mapper:dialog.open?dialog:document;return [...scope.querySelectorAll('button:not([disabled])')].filter(b=>b.getClientRects().length&&(!inGame||b.id==='back'||mapper.open||dialog.open));}
 function move(delta,vertical=false){if(vertical&&moveWifiRow(delta))return;const b=focusables(),i=b.indexOf(document.activeElement);if(b.length)b[(i<0?0:(i+delta+b.length)%b.length)].focus();}
-function switchPage(p){page=p;document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!==p);document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===p?'page':'false'));if(p==='settings'){refreshDisplay();refreshUpdate();}if(p==='discover'){refreshOrbital();loadCatalog();}}
+function switchPage(p){page=p;document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!==p);document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===p?'page':'false'));if(p==='settings'){refreshDisplay();refreshUpdate();}if(p==='discover'){loadCatalog();}}
 function confirm(title,text,action,cancel=()=>{},ms=0){confirmAction=action;confirmCancel=cancel;$('confirm-title').textContent=title;$('confirm-description').textContent=text;dialog.showModal();$('cancel').focus();if(ms)confirmTimeout=setTimeout(()=>closeConfirm(false),ms);}
 function closeConfirm(ok){if(!dialog.open)return;clearTimeout(confirmTimeout);dialog.close();const cb=ok?confirmAction:confirmCancel;confirmAction=confirmCancel=null;Promise.resolve(cb?.()).catch(e=>status(e.message));}
 function gameSettings(){if(inGame)frame.contentWindow?.postMessage({type:'arcade:settings',profile:rawProfile,quality},origin);}
@@ -35,31 +35,66 @@ $('diag-toggle').onclick=()=>{showDiag=!showDiag;localStorage.setItem('arcade.di
 $('diag-toggle').setAttribute('aria-pressed',String(showDiag));
 async function metrics(){try{deviceStats=await api('diagnostics');renderStats();}catch{}}
 setInterval(metrics,2500);metrics();
-let downloading=false;
-$('orbital-play').onclick=()=>play(8083);
-function showOrbital(installed){
- const button=$('orbital-install');
- $('orbital-play').hidden=!installed;
- button.textContent=installed?'Play Orbital Bastion':'Download · 4.8 MB';
- button.disabled=false;
- button.onclick=installed?()=>play(8083):downloadOrbital;
+let busyGames=false;
+function gameButton(label,action){
+ const button=document.createElement('button');
+ button.textContent=label;
+ button.onclick=action;
+ return button;
 }
-async function refreshOrbital(){
- if(downloading)return;
- try{const d=await api('orbital');if(!downloading)showOrbital(d.installed);}
- catch{$('orbital-status').textContent='Cannot check game. Reopen Discover.';}
+async function launchGame(id){
+ if(busyGames||inGame)return;
+ busyGames=true;
+ try{
+  const {port}=await api('game-launch',{id});
+  if(!Number.isInteger(port)||port<8083||port>=8147)throw Error();
+  play(port);
+ }catch{status('Could not open this game. Check the installation.');}
+ finally{busyGames=false;}
 }
-async function downloadOrbital(){
- if(downloading)return;
- const b=$('orbital-install'), msg=$('orbital-status');
- downloading=true;b.disabled=true;b.textContent='Downloading…';msg.textContent='';
- try{await api('orbital',{});showOrbital(true);msg.textContent='Installed. Ready to play offline.';}
- catch{showOrbital(false);msg.textContent='Download unavailable or verification failed. Check Wi-Fi and try again.';}
- finally{downloading=false;if(page==='discover'&&!inGame)b.focus();}
+function renderGames(data){
+ const shelf=$('installed-games'),catalog=$('catalog');
+ const current=document.activeElement?.dataset?.game;
+ shelf.replaceChildren();catalog.replaceChildren();
+ for(const g of data.library){
+  const playButton=gameButton('Play '+g.title+' · '+g.version,()=>launchGame(g.id));
+  playButton.dataset.game=g.id;
+  shelf.append(playButton);
+ }
+ for(const g of data.games){
+  const row=document.createElement('article'),title=document.createElement('h3');
+  title.textContent=g.title;
+  const installed=g.installed===g.version;
+  const action=g.installed?'Update '+g.installed+' → ':'Download ';
+  const label=installed?'Play · '+g.version:action+g.version+' · '+(g.size/1e6).toFixed(1)+' MB';
+  const b=gameButton(label,()=>installed?launchGame(g.id):installGame(g));
+  b.disabled=!installed&&!g.enabled;b.dataset.game=g.id;
+  row.append(title,b);catalog.append(row);
+  if(page==='discover'&&current===g.id)b.focus();
+ }
+ $('catalog-status').textContent=data.message;
 }
-refreshOrbital();
-async function loadCatalog(){const c=$('catalog');c.textContent='Loading…';try{const d=await api('catalog');c.textContent=d.games?.length?d.message:'';for(const x of d.games||[]){const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=x.title;p.textContent=(x.version||'')+' · '+(x.description||'')+' · Installation pending signed packages';a.append(h,p);c.append(a);}}catch{c.textContent='Catalog unavailable. Installed games still work offline.';}}
-$('refresh').onclick=loadCatalog;
+async function loadCatalog(refresh=true){
+ if(busyGames)return;
+ busyGames=true;
+ $('catalog-status').textContent='Checking games…';
+ try{renderGames(await api(refresh?'catalog':'library'));}
+ catch{$('catalog-status').textContent='Could not refresh. Try again.';}
+ finally{busyGames=false;}
+}
+async function installGame(g){
+ if(busyGames)return;
+ busyGames=true;
+ const message=$('catalog-status');
+ message.textContent='Downloading and verifying '+g.title+'…';
+ try{
+  renderGames(await api('game-install',{id:g.id,version:g.version}));
+  message.textContent=g.title+' '+g.version+' ready to play offline.';
+ }catch{message.textContent='Download or verification failed. Previous games are unchanged.';}
+ finally{busyGames=false;}
+}
+$('refresh').onclick=()=>loadCatalog();
+loadCatalog(false);
 let wizard=null,neutral=false;
 const instructions={up:'Move up on your stick or D-pad',down:'Move down',left:'Move left',right:'Move right',confirm:'Press your Choose / Play button',back:'Press your Go Back button',pause:'Press your Menu / Pause button'};
 function beginMap(){const p=input.pad();if(!p){status('Press a controller button first.');return;}wizard={id:p.id,map:{},index:0,baseline:Array.from(p.axes)};neutral=false;mapper.showModal();mapPrompt();$('map-cancel').focus();}

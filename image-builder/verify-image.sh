@@ -25,6 +25,8 @@ test -s "$m/boot/config.txt"
 grep -q "quiet splash" "$m/boot/cmdline.txt"
 test -s "$m/root/usr/share/plymouth/themes/arcade/arcade.script"
 test -s "$m/root/opt/arcade/system/display.py"
+test -s "$m/root/opt/arcade/system/game_store.py"
+if [[ -n ${ARCADE_OTA_PUBLIC_KEY:-} ]]; then cmp "$ARCADE_OTA_PUBLIC_KEY" "$m/root/opt/arcade/system/catalog-root.pem"; fi
 test -s "$m/boot/kernel8.img" || test -s "$m/boot/kernel_2712.img"
 test -s "$m/root/opt/arcade/launcher/index.html"
 test -s "$m/root/opt/arcade/games/star-dash/game.js"

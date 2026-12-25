@@ -72,6 +72,7 @@ systemctl --root="$r" enable arcade-update.timer arcade-boot-health.service
 if [[ -n $key || -n $url ]]; then
     [[ $key == /* && -s $key && $url == https://* && $channel =~ ^(beta|stable)$ ]]
     openssl pkey -pubin -in "$key" -pubout -out "$m/data/ota/public.pem"
+    install -m 644 "$m/data/ota/public.pem" "$r/opt/arcade/system/catalog-root.pem"
     python3 - "$url" "$channel" > "$m/data/ota/config.json" <<'PY'
 import json, sys, urllib.parse
 url = urllib.parse.urlsplit(sys.argv[1])

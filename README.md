@@ -1,5 +1,5 @@
 # Arcade OS
-A controller-first Raspberry Pi 4B gaming appliance. This experimental ARM64 build includes Star Dash, WPA2 Personal setup and signed A/B system updates. The game catalog is a preview. The public snapshot omits titles awaiting asset clearance.
+A controller-first Raspberry Pi 4B gaming appliance. This experimental ARM64 build includes Star Dash, WPA2 Personal setup and signed A/B system updates. Discover supports signed downloads and independent updates. See [catalog publishing](docs/GAME-CATALOG.md). The public snapshot omits titles awaiting asset clearance.
 
 Use a spare 32 GB or larger drive. Flashing erases the target. Keep your previous media. Hardware recovery remains under test. Never put the signing key on a console.
 
